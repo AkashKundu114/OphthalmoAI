@@ -20,7 +20,7 @@ CANONICAL_LAB_STDS  = np.array([32.4,  11.2,  14.8], dtype=np.float32)
 
 def apply_reinhard_color_constancy(image: Image.Image) -> Image.Image:
     """Applies foreground-masked Reinhard color constancy normalization in LAB space.
-    
+
     Excludes black background border pixels from mean and standard deviation computation
     to prevent overexposure distortion of the central retina.
     """

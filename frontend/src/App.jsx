@@ -1062,7 +1062,7 @@ export default function App() {
   const updatePreviewUrl = useCallback((newUrl) => {
     setPreviewUrl((prevUrl) => {
       if (prevUrl && typeof prevUrl === 'string' && prevUrl.startsWith('blob:')) {
-        try { URL.revokeObjectURL(prevUrl) } catch {  }
+        try { URL.revokeObjectURL(prevUrl) } catch { /* ignore */ }
       }
       return newUrl
     })
@@ -1245,7 +1245,7 @@ export default function App() {
             }
           }
         } catch {
-
+          // WebSocket fallback to polling below
         }
 
 
@@ -1274,7 +1274,7 @@ export default function App() {
               setLoading(false)
             }
           } catch {
-
+            // Transient polling error; retry on next interval
           }
         }, 900)
         return

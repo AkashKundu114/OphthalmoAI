@@ -159,7 +159,7 @@ jobs:
             --desc on \
             --format markdown \
             --output pip-audit-report.md
-          cat pip-audit-report.md
+          if [ -f pip-audit-report.md ]; then cat pip-audit-report.md; fi
 
       - name: Set up Node.js ${{ env.NODE_VERSION }}
         uses: actions/setup-node@v4

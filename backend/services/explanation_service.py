@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import base64
 import io
-import random
 from typing import Tuple
 
 import numpy as np
@@ -65,7 +64,7 @@ def generate_gradcam(
 
 def generate_spatial_description(diagnosis: str) -> str:
     """Synthesizes deterministic anatomical attribution description with explicit scientific disclaimer.
-    
+
     Eliminates ungrounded random quadrant sampling. Visual attributions are derived from
     global model attention maps and must not be interpreted as validated anatomical boundary segmentations.
     """
@@ -96,6 +95,6 @@ def generate_spatial_description(diagnosis: str) -> str:
         ),
     }
     return patterns.get(
-        diagnosis, 
+        diagnosis,
         "Visual attribution is experimental and not anatomically validated. Review original fundus photography."
     )
