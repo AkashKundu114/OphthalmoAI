@@ -214,26 +214,22 @@ describe('Client-Side ONNX Edge Inference Engine', () => {
     });
   });
 
-  describe('5. Graceful Heuristic Fallback when ONNX is Unavailable', () => {
-    it('falls back to heuristic ONLY if ONNX model loading fails, showing active mode', async () => {
+  describe('5. Graceful Failure when ONNX is Unavailable', () => {
+    it('refuses heuristic fallback when ONNX model loading fails, returning unavailable mode', async () => {
       // Simulate ONNX model missing (404 / network failure)
       vi.spyOn(ort.InferenceSession, 'create').mockRejectedValue(new Error('HTTP 404: Model not found'));
 
       const canvas = createSyntheticFundusCanvas(224, 224);
       const result = await runEdgeInference(canvas);
 
-      expect(result.success).toBe(true);
-      // Mode must be explicitly flagged as heuristic fallback, NOT real neural model
+      expect(result.success).toBe(false);
+      // Heuristic disease classification is permanently disabled under clinical AI safety rules
       expect(result.isEdgeModel).toBe(false);
-      expect(result.isHeuristicFallback).toBe(true);
-      expect(result.active_mode).toBe('heuristic_fallback');
-      expect(result.engine).toMatch(/Legacy Heuristic Pre-Filter/i);
-
-      // Predictions and probabilities should still be structured cleanly
-      expect(result.diagnosis).toBeDefined();
-      expect(result.probabilities).toBeDefined();
+      expect(result.isHeuristicFallback).toBe(false);
+      expect(result.active_mode).toBe('unavailable');
+      expect(result.engine).toMatch(/Unavailable/i);
+      expect(result.error).toMatch(/heuristic disease classification is permanently disabled/i);
       expect(result.disclaimer).toMatch(/this is not a diagnosis/i);
-      expect(result.warning).toMatch(/preliminary screening/i);
     });
 
     it('allows direct invocation of legacy heuristic via edgeHeuristic.js', async () => {
@@ -256,6 +252,13 @@ describe('Client-Side ONNX Edge Inference Engine', () => {
     });
 
     it('rejects completely underexposed / black images', async () => {
+      const mockSession = {
+        inputNames: ['input'],
+        outputNames: ['output'],
+        run: vi.fn(),
+      };
+      vi.spyOn(ort.InferenceSession, 'create').mockResolvedValue(mockSession);
+
       const blackCanvas = document.createElement('canvas');
       blackCanvas.width = 64;
       blackCanvas.height = 64;

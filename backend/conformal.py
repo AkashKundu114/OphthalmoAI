@@ -180,7 +180,7 @@ class ConformalCalibrator:
         top_diagnosis: str,
     ) -> Tuple[List[str], Dict[str, float], str, float]:
         """Constructs the conformal prediction set for a single sample.
-        
+
         Candidate-Specific Urgency Stratification:
         Each candidate class is tested against its OWN calibrated risk quantile:
         - Emergency candidate classes require p >= 1.0 - q_emergency
@@ -225,7 +225,7 @@ class ConformalCalibrator:
         gamma: float = 1.0,
     ) -> Tuple[List[str], Dict[str, float], str, float]:
         """Admissibility-Weighted Conformal Risk Control (AW-CRC):
-        
+
         Modulates non-conformity threshold inversely with optical admissibility S(X)^gamma.
         Each candidate class is tested against its own dynamically scaled threshold:
         p_c >= max(0.005, 1.0 - (q_c / S(X)^gamma))

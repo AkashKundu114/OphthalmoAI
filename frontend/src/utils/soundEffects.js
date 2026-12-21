@@ -54,7 +54,7 @@ export function playClickSound() {
     osc.start(now)
     osc.stop(now + 0.04)
   } catch {
-
+    // Ignore audio context errors in restricted environments
   }
 }
 
@@ -83,7 +83,7 @@ export function playScanStartSound() {
     osc.start(now)
     osc.stop(now + 0.32)
   } catch {
-
+    // Ignore audio context errors in restricted environments
   }
 }
 
@@ -114,7 +114,7 @@ export function playSuccessChime() {
       osc.stop(startTime + 0.35)
     })
   } catch {
-
+    // Ignore audio context errors in restricted environments
   }
 }
 
@@ -142,6 +142,6 @@ export function playToggleSound() {
     osc.start(now)
     osc.stop(now + 0.05)
   } catch {
-
+    // Ignore audio context errors in restricted environments
   }
 }

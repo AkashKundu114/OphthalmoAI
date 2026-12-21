@@ -159,7 +159,7 @@ jobs:
             --desc on \
             --format markdown \
             --output pip-audit-report.md
-          cat pip-audit-report.md
+          if [ -f pip-audit-report.md ]; then cat pip-audit-report.md; fi
 
       - name: Set up Node.js ${{ env.NODE_VERSION }}
         uses: actions/setup-node@v4
@@ -186,6 +186,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Validate Docker Compose configuration
+        env:
+          JWT_SECRET_KEY: ci-validation-placeholder-not-for-production
+          CORS_ORIGINS: http://localhost:5173
         run: docker compose config
 
       - name: Set up Docker Buildx
