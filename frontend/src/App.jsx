@@ -898,7 +898,15 @@ export default function App() {
 
   useEffect(() => {
     if (result && result.probabilities) {
-      fetchSimilarCasesForCurrentScan(result.probabilities, result.diagnosis)
+      let active = true
+      Promise.resolve().then(() => {
+        if (active) {
+          fetchSimilarCasesForCurrentScan(result.probabilities, result.diagnosis)
+        }
+      })
+      return () => {
+        active = false
+      }
     }
   }, [result])
 

@@ -97,7 +97,10 @@ export default function AnalyticsDashboard() {
   }, [getHeaders, period, selectedMetric])
 
   useEffect(() => {
-    fetchAllAnalytics()
+    const timerId = window.setTimeout(() => {
+      fetchAllAnalytics()
+    }, 0)
+    return () => window.clearTimeout(timerId)
   }, [fetchAllAnalytics])
 
   const handleGenerateReport = async () => {
