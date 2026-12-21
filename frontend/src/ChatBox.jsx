@@ -182,22 +182,32 @@ const ChatBot = ({ diagnosisContext }) => {
 
 
   useEffect(() => {
-    setMessages([{ role: 'assistant', content: getInitialGreeting(selectedLanguage) }])
+    let active = true
+    queueMicrotask(() => {
+      if (active) {
+        setMessages([{ role: 'assistant', content: getInitialGreeting(selectedLanguage) }])
+      }
+    })
+    return () => {
+      active = false
+    }
   }, [selectedLanguage, getInitialGreeting])
 
 
   useEffect(() => {
     if (isRecording) {
-      setRecordingSeconds(0)
       recordTimerRef.current = setInterval(() => {
         setRecordingSeconds(s => s + 1)
       }, 1000)
-    } else {
-      if (recordTimerRef.current) clearInterval(recordTimerRef.current)
-      setRecordingSeconds(0)
+    } else if (recordTimerRef.current) {
+      clearInterval(recordTimerRef.current)
+      recordTimerRef.current = null
     }
     return () => {
-      if (recordTimerRef.current) clearInterval(recordTimerRef.current)
+      if (recordTimerRef.current) {
+        clearInterval(recordTimerRef.current)
+        recordTimerRef.current = null
+      }
     }
   }, [isRecording])
 
@@ -211,6 +221,17 @@ const ChatBot = ({ diagnosisContext }) => {
     }
   }, [])
 
+
+  const fallbackWebSpeech = useCallback((text, lang, idx) => {
+    if (!('speechSynthesis' in window)) return
+    const cleanText = text.replace(/[*#`_]/g, '')
+    const utterance = new SpeechSynthesisUtterance(cleanText)
+    utterance.lang = lang || 'hi-IN'
+    utterance.onend = () => setPlayingMsgIndex(null)
+    utterance.onerror = () => setPlayingMsgIndex(null)
+    setPlayingMsgIndex(idx)
+    window.speechSynthesis.speak(utterance)
+  }, [])
 
   const handlePlayAudio = useCallback((msg, idx) => {
 
@@ -261,18 +282,7 @@ const ChatBot = ({ diagnosisContext }) => {
 
 
     fallbackWebSpeech(msg.content, selectedLanguage, idx)
-  }, [playingMsgIndex, selectedLanguage])
-
-  const fallbackWebSpeech = (text, lang, idx) => {
-    if (!('speechSynthesis' in window)) return
-    const cleanText = text.replace(/[*#`_]/g, '')
-    const utterance = new SpeechSynthesisUtterance(cleanText)
-    utterance.lang = lang || 'hi-IN'
-    utterance.onend = () => setPlayingMsgIndex(null)
-    utterance.onerror = () => setPlayingMsgIndex(null)
-    setPlayingMsgIndex(idx)
-    window.speechSynthesis.speak(utterance)
-  }
+  }, [playingMsgIndex, selectedLanguage, fallbackWebSpeech])
 
   // Send message to backend
   const sendMessage = useCallback(async (text) => {
@@ -367,6 +377,7 @@ const ChatBot = ({ diagnosisContext }) => {
       }
 
       mediaRecorder.start()
+      setRecordingSeconds(0)
       setIsRecording(true)
     } catch (err) {
       console.warn('Microphone access failed, falling back to Web Speech API:', err)
@@ -378,6 +389,7 @@ const ChatBot = ({ diagnosisContext }) => {
     if (mediaRecorderRef.current && isRecording) {
       mediaRecorderRef.current.stop()
       setIsRecording(false)
+      setRecordingSeconds(0)
     }
   }
 
@@ -437,9 +449,18 @@ const ChatBot = ({ diagnosisContext }) => {
     recognition.interimResults = false
     recognition.maxAlternatives = 1
 
-    recognition.onstart = () => setIsRecording(true)
-    recognition.onend   = () => setIsRecording(false)
-    recognition.onerror = () => setIsRecording(false)
+    recognition.onstart = () => {
+      setRecordingSeconds(0)
+      setIsRecording(true)
+    }
+    recognition.onend   = () => {
+      setIsRecording(false)
+      setRecordingSeconds(0)
+    }
+    recognition.onerror = () => {
+      setIsRecording(false)
+      setRecordingSeconds(0)
+    }
     recognition.onresult = (event) => {
       const transcript = event.results[0][0].transcript
       if (transcript) {
