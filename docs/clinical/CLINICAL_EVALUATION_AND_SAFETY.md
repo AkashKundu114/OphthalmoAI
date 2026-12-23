@@ -25,7 +25,10 @@ OphthalmoAI is an artificial intelligence-assisted clinical decision-support sof
 
 ## 2. Empirical Clinical Validation & Benchmark Results
 
-### 2.1 Held-Out Test Set Evaluation ($n = 938$)
+> [!WARNING]
+> **Reconciled Ground Truth Notice:** Primary clean **6-class** patient-level test split (`n=2,249`): meta-classifier **89.77%** accuracy, **0.9914** Macro AUROC, **0.9034** Macro F1, **0.0263** equal-width ECE (`soft_voting`: 89.42% / 0.9920 / 0.8993 / 0.0760) per `research_audit/00_EXECUTIVE_SUMMARY.md`. Separate **5-class** `test_v2.csv` (`n=1,389`): **98.70% / 0.9985 / 0.9803 / 0.0389**. The `n=938` tables below are **legacy/superseded** (35.96% patient-level contamination: 319/887 overlapping subjects); `97.23%`, `0.999`, `97.04%`, `0.0312`, `0.0845`/`0.0884`, `0.0644`, and `0.0381` headline claims are retired.
+
+### 2.1 Legacy Held-Out Test Set Evaluation ($n = 938$, Superseded)
 All models were benchmarked on a strictly segregated, held-out empirical test split of 938 verified color fundus scans across the 6 target classes.
 
 | Architecture / Model | Precision | Test Accuracy | Macro AUROC | Macro F1 | Calibration $T$ | Calibrated ECE |
@@ -55,7 +58,7 @@ All models were benchmarked on a strictly segregated, held-out empirical test sp
 Modern neural networks often exhibit overconfidence. OphthalmoAI applies post-hoc temperature scaling ($T > 0$) to align output probabilities with empirical accuracy:
 $$\hat{p}_k = \frac{\exp(z_k / T)}{\sum_j \exp(z_j / T)}$$
 
-Temperatures were tuned via negative log-likelihood minimization on the validation set, successfully decreasing Expected Calibration Error across all models down to $0.0268 - 0.0644$.
+Temperatures in `models/calibration.json` ($T \in [1.1707, 1.2099]$) reduce equal-width ECE on the clean 6-class test split ($n=2{,}249$) to **0.0263** (meta-classifier) and **0.0760** (soft-voting). Older `0.0268 - 0.0644` and `0.0381` figures are superseded.
 
 ### 3.2 Urgency-Stratified Conformal Risk Control & Human Review
 The system automatically assigns a `requires_human_review: true` flag when:
@@ -84,17 +87,16 @@ OphthalmoAI pairs every prediction with an interpretable Class Activation Map ge
 
 ---
 
-## 6. Independent Multi-Cohort External Clinical Validation (v2.6)
+## 6. Independent Multi-Cohort External Clinical Validation (`models/external_validation_report.json`)
 
-Following FDA SaMD and Nature Medicine guidelines for external generalizability, OphthalmoAI was evaluated against two independent external clinical cohorts:
+Following FDA SaMD and Nature Medicine guidelines for external generalizability, OphthalmoAI was evaluated zero-shot against two independent external clinical cohorts:
 
-1. **IDRiD Cohort (India, $n = 103$ test scans, Kowa VX-10 $\alpha$ camera)**:
-   - Evaluates multi-center generalizability on Indian diabetic patient populations.
-   - Post-adaptation accuracy surged from 75.73% to **81.55%**, achieving **91.30% Referable DR Sensitivity** (catching 63 of 69 cases) and **100% detection of Proliferative DR** (13 of 13 cases).
-   - Zero regression observed on the internal test split ($n = 938$, accuracy 85.18%, Macro AUROC 0.9818).
+1. **IDRiD Cohort ($n = 413$, Kowa VX-10 $\alpha$ camera, India — Ben Graham):**
+   - Accuracy **72.64%**, Sensitivity **99.64%**, **Specificity 16.42%** (112/134 normal eyes misclassified as DR), AUROC **0.8005**, **ECE 0.4404** (`conformal_coverage: 0.0`, `human_review_trigger_rate: 1.0`). *(Reinhard: Acc 68.52%, Sens 100.0%, Spec 2.99%, AUROC 0.7230, ECE 0.2686.)*
+   - *Note:* Older `n = 103` / `91.30%` post-adaptation summary is **legacy** and superseded by the full `n = 413` zero-shot report above.
 
-2. **RIM-ONE DL Cohort (Spain, $n = 447$ clinical scans, Nidek AFC-210 camera)**:
-   - Uncovered critical anatomical **Field-of-View (FOV) Mismatch**: RIM-ONE DL consists of tight 292×292 optic disc region-of-interest crops lacking the macula and temporal vascular arcades.
-   - **Clinical Safety Net Verification**: Rather than issuing ungrounded autonomous predictions, OphthalmoAI's predictive entropy gate escalated **100% of RIM-ONE DL scans** to clinician review (`requires_human_review: true`), demonstrating robust fail-safe behavior on non-canonical imaging inputs.
+2. **RIM-ONE DL Cohort ($n = 485$ cohort / $447$ matrix samples, Nidek AFC-210 & Topcon TRC-NW400, Spain — Ben Graham):**
+   - Accuracy **36.91%**, Sensitivity **100.0%**, **Specificity 1.05%** (282/285 normal eyes misclassified as glaucoma), AUROC **0.6175**, ECE **0.2609** (`conformal_coverage: 0.0`, `human_review_trigger_rate: 1.0`). *(Reinhard: Acc 37.81%, Sens 99.38%, Spec 2.81%, AUROC 0.6577, ECE 0.2425.)*
+   - **Calibration Collapse Disclosure:** `human_review_trigger_rate: 1.0` and `conformal_coverage: 0.0` reflect **severe domain shift and calibration collapse** under external camera optics/FOV mismatch, **not** targeted out-of-distribution detection.
 
 For comprehensive clinical protocols, Wilson score confidence intervals, and ICDR severity breakdowns, consult the dedicated [External Clinical Validation Report](EXTERNAL_VALIDATION_REPORT.md).

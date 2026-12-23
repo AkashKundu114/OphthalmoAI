@@ -7,7 +7,14 @@
 
 ---
 
-## 1. Executive Summary
+> [!WARNING]
+> **Superseded Snapshot & Current Ground-Truth External Results (`models/external_validation_report.json`):**
+> The `IDRiD n = 103 / 91.30%` and `Internal n = 938` tables below are **legacy snapshots** (the `n = 938` split suffers 35.96% patient-level contamination, and `0.0644`/`0.0381` ECE values are retired). Verified full-cohort zero-shot results:
+> - **IDRiD (`n = 413`, Ben Graham):** Accuracy **72.64%**, Sensitivity **99.64%**, **Specificity 16.42%**, AUROC **0.8005**, **ECE 0.4404** (`conformal_coverage: 0.0`, `human_review_trigger_rate: 1.0`). *(Reinhard: Acc 68.52%, Sens 100.0%, Spec 2.99%, AUROC 0.7230, ECE 0.2686.)*
+> - **RIM-ONE DL (`n = 485` cohort / `447` matrix samples, Ben Graham):** Accuracy **36.91%**, Sensitivity **100.0%**, **Specificity 1.05%**, AUROC **0.6175**, ECE **0.2609** (`conformal_coverage: 0.0`, `human_review_trigger_rate: 1.0`). *(Reinhard: Acc 37.81%, Sens 99.38%, Spec 2.81%, AUROC 0.6577, ECE 0.2425.)*
+> - **Interpretation:** `human_review_trigger_rate: 1.0` and `conformal_coverage: 0.0` reflect **severe domain shift and calibration collapse** under external camera optics, **not** targeted OOD detection.
+
+## 1. Executive Summary (Legacy v2.6 Snapshot)
 
 In clinical artificial intelligence, laboratory benchmark accuracy measured on internal held-out test splits often overestimates real-world clinical performance. When deployed across diverse clinical sites, differences in camera hardware, illumination spectra, patient demographics, and imaging protocols induce **covariate and sensor domain shifts**.
 
@@ -141,8 +148,8 @@ To address the camera sensor and pigmentation shift without causing catastrophic
 ### Internal Base Test Split Preservation ($n = 938$):
 Importantly, layer-selective fine-tuning preserved complete multi-class discriminative accuracy on the internal held-out test split:
 - **Internal Test Accuracy**: **85.18%** (0.0% regression; exactly preserved).
-- **Internal Macro AUROC**: **0.9818** (improved from 0.9805).
-- **Calibrated Expected Calibration Error (ECE)**: Decreased from 0.0644 to **0.0381**, proving enhanced probabilistic calibration.
+- **Internal Macro AUROC**: **0.9818** *(legacy `n=938` split; clean 6-class `n=2,249` meta-classifier is **0.9914**, acc **89.77%**, F1 **0.9034**, equal-width ECE **0.0263**).*
+- **Calibrated Expected Calibration Error (ECE)**: *Legacy `0.0644 -> 0.0381` claim is retired (`0.0381` came from a hardcoded summary string in `models/extended_clinical_battery_report.json`, flagged for circular synthetic EHR leakage).*
 
 ---
 

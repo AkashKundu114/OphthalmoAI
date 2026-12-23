@@ -17,12 +17,13 @@ The backend is built with **FastAPI** (Python 3.10+) running an asynchronous ASG
    - `models/efficientnet_v2_best.pth` -> EfficientNet-V2-M (eval mode)
    - `models/efficientnet_b4_best.pth` -> EfficientNet-B4 (eval mode, used for Grad-CAM saliency heatmaps)
 3. **Calibration Loading**: Reads Platt temperature scaling parameters from `models/calibration.json`:
-   - `efficientnet_v2_m`: $T = 1.0654$
-   - `densenet201`: $T = 1.2616$
-   - `convnext_small`: $T = 1.3407$
-   - `efficientnet_b4`: $T = 1.3275$
-   - `resnet50`: $T = 1.0947$
-4. **Database Initialisation**: Asynchronous SQLAlchemy connection pooling (`asyncpg` / `aiosqlite`) with Alembic version tracking.
+   - `efficientnet_b4`: $T = 1.2099$
+   - `efficientnet_v2_m`: $T = 1.2097$
+   - `convnext_small`: $T = 1.2073$
+   - `densenet201`: $T = 1.1799$
+   - `resnet50`: $T = 1.1707$
+4. **Database Initialisation**: Asynchronous SQLAlchemy connection pooling (`asyncpg` / `aiosqlite`) with Alembic version tracking (**1 revision: `0001_initial_schema.py`, 5 tables** — `users`, `audit_logs`, `model_versions`, `scan_results`, `clinician_overrides`). **3 newer ORM tables** in `backend/db.py` (`tenants`, `api_keys`, `patient_appointments`) need a follow-up Alembic migration.
+5. **API Surface**: **58 unique API route paths** across mounted FastAPI routers.
 5. **Shutdown Cleanup**: Explicit `gc.collect()` and `torch.cuda.empty_cache()`.
 
 ---

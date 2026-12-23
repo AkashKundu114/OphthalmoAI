@@ -93,7 +93,7 @@ docs/
 - **[Privacy Architecture](PRIVACY.md)**: Ephemeral in-memory scan processing and data minimization.
 - **[System Specification](SYSTEM_SPECIFICATION.md)**: Pipeline breakdown from raw fundus ingestion to PDF attestation.
 - **[Performance & Telemetry](PERFORMANCE_METRICS.md)**: Detailed examination of the multi-backbone ensemble, ROC curves, and Platt temperature scaling.
-- **[External Clinical Validation Report](clinical/EXTERNAL_VALIDATION_REPORT.md)**: Independent multi-cohort validation on IDRiD ($n=103$) and RIM-ONE DL ($n=447$).
+- **[External Clinical Validation Report](clinical/EXTERNAL_VALIDATION_REPORT.md)**: Independent multi-cohort validation on IDRiD (`n=413` zero-shot; legacy `n=103` snapshot) and RIM-ONE DL (`447` matrix samples).
 - **[Clinical Evaluation & Safety](clinical/CLINICAL_EVALUATION_AND_SAFETY.md)**: Risk controls, intended use statement, and medical disclaimers.
 - **[Technical White Paper](OphthalmoAI_Technical_White_Paper.md)**: Mathematical formulations (TC-MBE, OAC-DG, US-CRC, PASG-GradCAM).
 - **[Scripts Catalog & Operations Guide](../scripts/README.md)**: Operational guide for the consolidated 5-pillar script architecture.

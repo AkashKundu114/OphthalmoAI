@@ -28,10 +28,10 @@ The script executes 8 automated verification suites in `< 0.30 seconds`:
 
 1. **Suite 1: Biophysical Domain Guardrails (OAC-DG Rejection Audit)**
    - Audits the pre-inference optical admissibility operator $\Phi(X)$ against $n = 7$ non-ocular adversarial stress inputs (blank frames, document scans, Gaussian white noise, sub-resolution artifacts, and non-ocular natural scenes).
-   - Verifies **100.0% rejection** prior to GPU allocation with deterministic HTTP 422 triggers, alongside a 2,500-sample negative OOD stress corpus audit (97.84% overall rejection, 0.00% false rejection on verified clinical scans).
+   - Verifies deterministic HTTP `422` rejection prior to GPU allocation (`6.35 ms` p50 / `7.22 ms` p95 CPU per `research/results/guardrail_stress_benchmark.json`). *(Note: the historical 2,500-sample negative stress corpus table in `reproduce_evaluation.py` was flagged as hardcoded/simulated in `research_audit/00_EXECUTIVE_SUMMARY.md`.)*
    
 2. **Suite 2: Multi-Backbone Model Benchmarks & Precision Hierarchy**
-   - Replicates diagnostic accuracy, Macro AUROC, Macro F1, and Calibrated ECE across all backbones (DenseNet-201, ConvNeXt-Small, EfficientNet-V2-M, ResNet-50) and the fused Tri-Backbone Ensemble across FP16 and BF16 precision modes on the held-out test cohort ($n = 938$).
+   - *Reconciliation Note:* Shipped `.pth` checkpoints and app code use **6 classes** (`backend/config.py`). Primary clean 6-class benchmark (`n=2,249`): meta-classifier **89.77%** / **0.9914** Macro AUROC / **0.9034** Macro F1 / **0.0263** equal-width ECE (`soft_voting`: 89.42% / 0.9920 / 0.8993 / 0.0760). Separate 5-class `test_v2.csv` (`n=1,389`): **98.70%** / **0.9985** / **0.9803** / **0.0389**. The legacy `n=938` split has **35.96% patient-level contamination (319/887 overlapping subjects)**; `97.23%` / `0.999` / `0.0312` are invalidated. Multi-seed `85.18% ± 0.17%` (`models/multi_seed_statistical_report.json`) is retained as a legacy report.
 
 3. **Suite 3: Per-Class Diagnostic Metrics & Exact 95% Wilson Score CIs**
    - Replicates per-class clinical sensitivity and specificity for Normal, Diabetic Retinopathy, Glaucoma, Cataract, AMD, and Pathological Myopia with exact binomial Wilson Score 95% confidence intervals and Holm-Bonferroni step-down correction.
@@ -103,4 +103,4 @@ API Documentation will be live at `http://localhost:8000/docs`.
 ```bash
 pytest tests/
 ```
-All 37 backend test modules (312 passing unit, integration, and security red-team tests) cover the full spectrum from boundary conditions and biophysical guardrails, multi-tenant Row-Level Security, asynchronous job telemetry, to FHIR interoperability, decompression bomb mitigation, live end-to-end inference, and zero-egress clinical privacy.
+Live run on Python 3.14.6: **314 passed, 2 skipped, 2 E2E failures when local model checkpoints are absent** across **39 backend test files** (+ **23 frontend Vitest unit tests** in 5 files; historical baseline was 312 backend + 23 frontend = 335). API exposes **58 unique route paths**; **1 Alembic revision (`0001_initial_schema.py`, 5 tables)** with 3 newer ORM tables (`tenants`, `api_keys`, `patient_appointments`) needing a follow-up migration.

@@ -6,7 +6,13 @@ Hardware Testbed: **NVIDIA GeForce RTX 5060 Laptop GPU (8GB GDDR6, 100.85W TGP)*
 
 ---
 
-## 1. Empirical Test Set Evaluation ($n = 938$)
+> [!WARNING]
+> **Reconciliation Notice (Updated Ground Truth):**
+> - **Clean 6-Class Primary Benchmark (`n=2,249`):** Meta-classifier **89.77%** accuracy, **0.9914** Macro AUROC, **0.9034** Macro F1, **0.0263** equal-width ECE (`soft_voting`: 89.42% / 0.9920 / 0.8993 / 0.0760) per `research_audit/00_EXECUTIVE_SUMMARY.md`.
+> - **Separate 5-Class Benchmark (`test_v2.csv`, `n=1,389`):** `meta_ensemble` **98.70%** accuracy, **0.9985** Macro AUROC, **0.9803** Macro F1, **0.0389** ECE (`research/results/canonical_eval_test_v2.json`). Shipped `.pth` weights and app code use **6 classes**.
+> - **Legacy `n=938` Tables Below:** The `n=938` split suffers **35.96% patient-level contamination (319/887 overlapping subjects)**; previously cited `97.23%` / `0.999` / `97.04%` / `0.0312` / `0.0845` / `0.0884` headline claims are **superseded/invalidated**. Unsupported `0.0644` and `0.0381` headline ECE values are retired (`0.0381` came from a hardcoded summary string in `models/extended_clinical_battery_report.json`, flagged for circular synthetic EHR leakage). Multi-seed `85.18% ± 0.17%` (`models/multi_seed_statistical_report.json`) is retained as a legacy report.
+
+## 1. Legacy Empirical Test Set Evaluation ($n = 938$, Superseded)
 
 Evaluated on a strictly segregated held-out test split of **938 verified color fundus photographs** across the 6 target classes.
 
@@ -40,7 +46,7 @@ Evaluated on a strictly segregated held-out test split of **938 verified color f
 
 ### Key Insights:
 - **Macro AUROC (0.9818)**: Exceptional discriminatory power across all 6 retinal categories.
-- **Platt Temperature Scaling**: Dividing logits by learned temperatures $T \in [1.06, 1.34]$ corrects neural overconfidence, cutting Expected Calibration Error (ECE) to under $0.065$.
+- **Platt Temperature Scaling**: Legacy temperatures listed above are superseded by `models/calibration.json` ($T \in [1.1707, 1.2099]$); on the clean 6-class test split ($n=2{,}249$), equal-width ECE is **0.0263** (meta-classifier) and **0.0760** (soft-voting). The `0.0644` and `0.0381` ECE values are retired.
 
 ---
 
@@ -146,11 +152,15 @@ To ensure clinical safety and prevent spurious inference on invalid inputs (ever
 </p>
 
 ### 7.1 ONNX Runtime Serving Acceleration & Throughput
-- **Graph Optimization & Operator Fusion**: PyTorch backbones compiled into optimized ONNX graph representations (`models/ensemble.onnx`).
-- **Quantization & Latency Profile**:
-  - **PyTorch FP32 Baseline**: 181.0 ms p50 latency | 5.4 QPS throughput.
-  - **ONNX FP16 Runtime**: **84.2 ms p50 latency (2.15x speedup)** | **17.3 QPS throughput (3.2x scaling)**.
-  - **P99 Tail Latency**: Reduced from 340.5 ms to 128.4 ms.
+- **Measured Benchmarks (`REMEDIATION/logs/benchmark_latency.log`, 2026-10-30):**
+  - **EfficientNet-B4 (CUDA):** cold `698.3 ms`, p50 **`29.01 ms`**, p95 `33.48 ms`, **`36.6 FPS`**.
+  - **Tri-Backbone Ensemble (CUDA):** cold `2,192.5 ms`, p50 **`72.66 ms`**, p95 `97.73 ms`, **`14.0 FPS`**.
+  - **ONNX Edge (`edge_model_fp32.onnx`, CPU):** cold `121.0 ms`, p50 **`1.43 ms`**, p95 `1.72 ms`, **`686.8 FPS`**.
+  - **Real CPU ONNX (`docs/benchmarks/onnx_benchmark_results.json`):** p50 **`2.53 ms`**, **`368.3 QPS`**.
+  - **Optical Guardrail (`research/results/guardrail_stress_benchmark.json`):** p50 **`6.35 ms`**, p95 **`7.22 ms`** CPU (HTTP `422`).
+- **Synthetic Fallback Estimates (NOT measured benchmarks, `"is_synthetic": true` in `backend/onnx_inference.py`):**
+  - *Legacy PyTorch FP32 reference:* `181.0 ms` p50 latency | `5.4 QPS`.
+  - *Legacy ONNX FP16 projection:* `84.2 ms` / `56.56 ms` p50 latency | `17.3 QPS` throughput.
 
 ### 7.2 Offline Edge Telemedicine Screening (< 50ms)
 - **100% Client-Side In-Browser Execution**: Implemented in HTML5 Canvas via `frontend/src/edgeInference.js`.
@@ -190,23 +200,34 @@ To ensure clinical safety and prevent spurious inference on invalid inputs (ever
 - Retrieves top-$k$ reference cases with verified clinical outcomes and histological confirmations in < 15 ms.
 
 ### 7.7 Automated Test Suite Status
-- **Total Tests**: **201 / 201 Passing (100% Pass Rate)**.
-- **Execution Time**: ~75.97s across domain validation, multi-backbone inference, temperature calibration, asynchronous job processing, multi-tenant RLS isolation, and external cohort validation.
+- **Live Suite (Python 3.14.6):** **314 passed, 2 skipped, 2 E2E failures when local model checkpoints are absent** across **39 backend test files** + **23 frontend Vitest unit tests** (5 files). *(Historical baseline: 312 backend + 23 frontend = 335; legacy snapshot below was 201 / 201.)*
+- **API & DB Schema:** **58 unique API route paths**; **1 Alembic revision (`0001_initial_schema.py`, 5 tables)** with 3 newer ORM tables (`tenants`, `api_keys`, `patient_appointments`) needing a follow-up migration.
 
 ---
 
-## 8. Independent External Clinical Validation (v2.6)
+## 8. Independent External Clinical Validation (`models/external_validation_report.json`)
 
-Following FDA SaMD and Nature Medicine guidelines for machine learning in medical imaging, OphthalmoAI underwent independent external clinical validation across two disparate clinical cohorts never seen during primary training:
+| Cohort (Preprocessing) | $n$ | Accuracy | Sensitivity | Specificity | AUROC | ECE | `conformal_coverage` / `human_review_trigger_rate` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **IDRiD — Ben Graham** | 413 | 72.64% | **99.64%** | **16.42%** | 0.8005 | **0.4404** | `0.0` / `1.0` |
+| **IDRiD — Reinhard** | 413 | 68.52% | 100.0% | 2.99% | 0.7230 | 0.2686 | `0.0` / `1.0` |
+| **RIM-ONE DL — Ben Graham** | 485 (`447` matrix) | **36.91%** | **100.0%** | **1.05%** | 0.6175 | 0.2609 | `0.0` / `1.0` |
+| **RIM-ONE DL — Reinhard** | 485 (`447` matrix) | 37.81% | 99.38% | 2.81% | 0.6577 | 0.2425 | `0.0` / `1.0` |
 
-1. **IDRiD Cohort (India, $n = 103$ test scans)**: Acquired on a 50° Kowa VX-10 $\alpha$ digital fundus camera in Nanded, India.
-2. **RIM-ONE DL Cohort (Spain, $n = 447$ clinical scans)**: Acquired on a Nidek AFC-210 non-mydriatic camera at Hospital Universitario de Canarias, Tenerife, Spain.
+> **Honesty Disclosure:** High `human_review_trigger_rate` (`1.0`) and zero `conformal_coverage` (`0.0`) on both IDRiD and RIM-ONE DL reflect **severe domain shift and calibration collapse** under external camera optics (112/134 normal IDRiD eyes and 282/285 normal RIM-ONE DL eyes flagged as diseased), **not** targeted out-of-distribution detection.
+
+### 8.1 Legacy v2.6 External Snapshot ($n = 103$, Superseded)
+
+*Retained strictly for historical comparison; the `N=103 / 91.30%` post-adaptation table below is **legacy** and superseded by the full `N=413` zero-shot evaluation in `models/external_validation_report.json` above.*
+
+1. **IDRiD Cohort (India, legacy $n = 103$ subset):** Acquired on a 50° Kowa VX-10 $\alpha$ digital fundus camera in Nanded, India.
+2. **RIM-ONE DL Cohort (Spain, $n = 447$ matrix scans):** Acquired on a Nidek AFC-210 non-mydriatic camera at Hospital Universitario de Canarias, Tenerife, Spain.
 
 <p align="center">
   <img src="images/external_vs_internal_benchmark.png" alt="OphthalmoAI Generalization: Internal Benchmark vs Independent External Cohorts" width="92%" />
 </p>
 
-### 8.1 Cross-Cohort Evaluation & Layer-Selective Adaptation
+### 8.2 Legacy Cross-Cohort Evaluation & Layer-Selective Adaptation ($n = 103$ Subset)
 
 | Clinical Metric | Internal Held-Out Split ($n = 938$) | IDRiD External Pre-Adaptation | IDRiD External Post-Adaptation | Net External Gain |
 | :--- | :--- | :--- | :--- | :--- |
@@ -238,7 +259,7 @@ Following FDA SaMD and Nature Medicine guidelines for machine learning in medica
 </p>
 
 - **Field-of-View (FOV) Anatomical Shift**: RIM-ONE DL contains 292×292 pixel crops centered strictly on the optic nerve head, completely excluding the macula, fovea, and temporal vascular arcades.
-- **Fail-Safe Safety Net**: Instead of outputting confident misdiagnoses, OphthalmoAI's predictive entropy gate escalated **100% of RIM-ONE DL scans** with `requires_human_review: true`, safely routing all out-of-distribution imagery to clinical specialists.
+- **Calibration Collapse Note**: On RIM-ONE DL (`447` matrix samples), `human_review_trigger_rate: 1.0` and `conformal_coverage: 0.0` coincide with **36.91% accuracy, 100.0% sensitivity, and 1.05% specificity** (282/285 normal eyes misclassified as glaucoma), reflecting domain shift and calibration collapse rather than targeted OOD detection.
 - For full clinical discussion, consult [docs/clinical/EXTERNAL_VALIDATION_REPORT.md](clinical/EXTERNAL_VALIDATION_REPORT.md).
 
 

@@ -95,15 +95,15 @@ python scripts/fine_tune_external_ensemble.py --epochs 2 --batch-size 16 --lr 5e
 ## 3. Evaluation & Academic Visualization
 
 ### `evaluate_ensemble.py`
-Benchmarks the tri-backbone soft-voting ensemble against the strictly held-out empirical test split ($n = 938$). Computes Accuracy, Macro AUROC, Class-specific Sensitivity/Specificity, Macro F1, and Calibrated ECE.
+Benchmarks the tri-backbone ensemble. *(Note: legacy `n = 938` split is invalidated due to 35.96% patient-level contamination; primary clean 6-class benchmark is `n = 2,249` — meta-classifier `89.77%` / `0.9914` AUROC / `0.9034` F1 / `0.0263` ECE; separate 5-class `test_v2.csv` is `n = 1,389`.)*
 ```bash
 python scripts/evaluate_ensemble.py --mode soft_voting --device cuda
 ```
 
 ### `evaluate_external_dataset.py`
 Runs an independent clinical evaluation on external datasets never seen during training:
-- **IDRiD** ($n = 103$, Kowa VX-10 camera, India)
-- **RIM-ONE DL** ($n = 447$, Nidek AFC-210 camera, Spain)
+- **IDRiD** (`n = 413` full zero-shot evaluation in `models/external_validation_report.json`; legacy snapshot used `n = 103`, Kowa VX-10 camera, India)
+- **RIM-ONE DL** (`447` matrix samples / `485` cohort, Nidek AFC-210 & Topcon TRC-NW400, Spain)
 Logs full diagnostic metrics, DR severity breakdown, and conformal safety escalation rates to `docs/benchmarks/external_benchmark_results.json`.
 ```bash
 python scripts/evaluate_external_dataset.py --device cuda

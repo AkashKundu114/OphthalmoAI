@@ -34,8 +34,10 @@ OphthalmoAI is a clinical decision-support and retinal disease screening platfor
 - **Audience Mode**:
   - **Public View**: Plain-language explanations, urgency badges, patient action steps, and doctor consultation checklists.
   - **Academic / Clinical View**: Deep statistical metrics (AUROC, Macro F1, ECE, temperature $T$), raw probability distributions, 1-click BibTeX citation, and tensor JSON export.
-- **Enterprise Capabilities (v2.5)**:
-  - **Low-Latency ONNX Serving**: 2.15x speedup (84.2ms p50 latency, 17.3 QPS).
+- **Enterprise Capabilities & Measured Serving:**
+  - **Measured Latency (`REMEDIATION/logs/benchmark_latency.log`, 2026-10-30):** EfficientNet-B4 CUDA p50 **`29.01 ms`** (`36.6 FPS`), Tri-Backbone Ensemble CUDA p50 **`72.66 ms`** (`14.0 FPS`), ONNX Edge CPU p50 **`1.43 ms`** (`686.8 FPS`). Real CPU ONNX (`docs/benchmarks/onnx_benchmark_results.json`): p50 **`2.53 ms`**, **`368.3 QPS`**. *(Earlier `181.0 ms`, `84.2 ms`, `56.56 ms`, `17.3 QPS` figures are synthetic fallback estimates from `"is_synthetic": true` in `backend/onnx_inference.py`.)*
+  - **Optical Guardrail Latency:** **`6.35 ms` p50 / `7.22 ms` p95 CPU** (`research/results/guardrail_stress_benchmark.json`), HTTP `422`.
+  - **API & Migrations:** **58 unique API route paths**; **1 Alembic revision (`0001_initial_schema.py`, 5 tables)** with 3 newer ORM tables (`tenants`, `api_keys`, `patient_appointments`) needing a follow-up migration.
   - **Asynchronous Task Queue**: `POST /api/v1/screen/async` with `202 Accepted` tickets and live WebSocket stage telemetry (`/ws/jobs/{id}`).
   - **Color Constancy Domain Adaptation**: Reinhard $L\alpha\beta$ color normalization neutralizing optical sensor drift.
   - **Content-Based Medical Image Retrieval (CBMIR)**: 512-dim visual embedding cosine vector search retrieving multimodal ophthalmic & OCT-confirmed reference cases.
@@ -48,12 +50,12 @@ OphthalmoAI is a clinical decision-support and retinal disease screening platfor
 ## 5. Verification & Quality Assurance Checklist
 - [x] Preprocessing: Ben Graham circular illumination subtraction at $384 \times 384$.
 - [x] Multi-backbone weights loaded at backend startup with graceful single-model fallback.
-- [x] Platt temperature scaling calibrated across all models ($T \in [1.06, 1.34]$).
-- [x] Empirical evaluation on held-out test split ($n=938$): **85.18% Accuracy**, **0.9818 Macro AUROC**, **0.0644 ECE**.
-- [x] Pre-inference Retinal Domain Guardrails blocking non-fundus uploads with 100% specificity.
+- [x] Platt temperature scaling calibrated across shipped 6-class backbones (`models/calibration.json`, $T \in [1.1707, 1.2099]$).
+- [x] Clean 6-class patient-level test split ($n=2{,}249$): meta-classifier **89.77% Accuracy**, **0.9914 Macro AUROC**, **0.9034 Macro F1**, **0.0263 equal-width ECE** (`soft_voting`: 89.42% / 0.9920 / 0.8993 / 0.0760). Separate 5-class `test_v2.csv` ($n=1{,}389$): **98.70% / 0.9985 / 0.9803 / 0.0389**. *(Legacy `n=938` metrics invalidated due to 35.96% patient overlap; `0.0644`/`0.0381` ECE retired.)*
+- [x] Pre-inference Retinal Domain Guardrails blocking non-fundus uploads with HTTP `422` (`6.35 ms` p50 / `7.22 ms` p95 CPU).
 - [x] Red-Team audited chatbot defenses against jailbreaks and off-topic prompts.
-- [x] Low-latency ONNX Runtime engine (2.15x speedup) and client-side offline edge screening (<50ms).
+- [x] Measured ONNX CPU latency (`1.43 ms` p50 / `686.8 FPS` in `benchmark_latency.log`; `2.53 ms` p50 / `368.3 QPS` in `onnx_benchmark_results.json`).
 - [x] Zero console warnings and passing production builds (`npm run build`).
-- [x] Comprehensive automated test suite with **253 passing tests (100% pass rate)** (232 backend unit/integration tests + 21 frontend Vitest tests).
+- [x] Automated test suite: **314 passed, 2 skipped, 2 E2E failures when local checkpoints are absent** (39 backend files, Python 3.14.6) + **23 frontend Vitest tests** (5 files; historical baseline was 312 + 23 = 335).
 - [x] Interactive Archify architecture validation map verified at `docs/architecture.html`.
 

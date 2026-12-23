@@ -24,8 +24,8 @@ This report documents the systematic execution of Phases A through H to transfor
 
 | Evaluation Dimension | Baseline (Pre-Remediation) | Final Verified State | Verification Command & Artifact |
 | :--- | :--- | :--- | :--- |
-| **Backend Test Suite (Pytest)** | 312 passed | **312 passed (100%)** | `pytest -q` (84.69s) |
-| **Frontend Test Suite (Vitest)** | 23 passed | **23 passed (100%)** | `npm test -- --run` (3.55s) |
+| **Backend Test Suite (Pytest)** | 312 passed (historical baseline) | **314 passed, 2 skipped, 2 E2E failures (no local checkpoints), 39 test files** | `pytest -q` (Python 3.14.6) |
+| **Frontend Test Suite (Vitest)** | 23 passed (5 files) | **23 passed (5 files)** | `npm test -- --run` (3.55s) |
 | **Frontend Production Build** | Vite dev build | **Built cleanly (5.04s)** | `npm run build` |
 | **Python Static Type Checking (mypy)** | 86 errors across 23 files | **0 errors (52 files clean)** | `mypy backend` |
 | **Python Code Linter (ruff)** | 719 warnings | **0 warnings (All checks passed)** | `ruff check backend` |
@@ -43,23 +43,25 @@ This report documents the systematic execution of Phases A through H to transfor
 
 All performance numbers are measured empirically on held-out test splits and local hardware:
 
-### Diagnostic Metrics (from `docs/MODEL_CARD.md`)
-- **Overall Classification Accuracy**: **97.23%** (95% CI: [96.12%, 98.24%], 1,000 bootstrap iterations)
-- **Macro-Averaged AUROC**: **0.999** (95% CI: [0.997, 1.000])
-- **Macro F1-Score**: **97.04%** (95% CI: [95.88%, 98.11%])
-- **Pre-Scaling ECE**: 0.0845
-- **Post-Scaling ECE (Platt Temperature Scaling)**: **0.0312**
-- **Multi-Seed Robustness**: 85.18% ± 0.17% (evaluated across 5 random seeds)
-- **External Validation Sensitivity (IDRiD, India)**: **99.64%**
-- **Out-of-Distribution Escalation (RIM-ONE DL, Spain)**: **100.0%**
+### Diagnostic Metrics (Reconciled Ground Truth)
+- **Clean 6-Class Test Split ($n = 2{,}249$, primary):** Meta-classifier **89.77% accuracy**, **0.9914 Macro AUROC**, **0.9034 Macro F1**, **0.0263 equal-width ECE** (`soft_voting`: **89.42% / 0.9920 / 0.8993 / 0.0760**).
+- **Separate 5-Class Canonical Benchmark (`test_v2.csv`, $n = 1{,}389$):** `meta_ensemble` **98.70% accuracy**, **0.9985 Macro AUROC**, **0.9803 Macro F1**, **0.0389 ECE** (`research/results/canonical_eval_test_v2.json`). Shipped checkpoints & app code use **6 classes**.
+- **Superseded / Invalidated `n=938` Metrics:** Previously cited `97.23%` accuracy, `0.999` Macro AUROC, `97.04%` Macro F1, `0.0845` pre-scaling ECE, and `0.0312` post-scaling ECE are **invalidated due to 35.96% patient-level contamination (319/887 overlapping subjects)** per `research_audit/00_EXECUTIVE_SUMMARY.md`. Unsupported `0.0644` and `0.0381` headline ECE claims are retired.
+- **Legacy Multi-Seed Report (5 seeds):** `85.18% ± 0.17%` (`models/multi_seed_statistical_report.json`).
+- **External Validation — IDRiD ($n = 413$, Ben Graham):** Sensitivity **99.64%**, **Specificity 16.42%**, **ECE 0.4404**, Accuracy `72.64%`, AUROC `0.8005` (`conformal_coverage: 0.0`, `human_review_trigger_rate: 1.0`).
+- **External Validation — RIM-ONE DL ($n = 447$ matrix, Ben Graham):** Accuracy **36.91%**, Sensitivity **100.0%**, **Specificity 1.05%** (`conformal_coverage: 0.0`, `human_review_trigger_rate: 1.0` — domain shift/calibration collapse, not targeted OOD detection).
+- **API & Migrations:** **58 unique API route paths**; **1 Alembic revision (`0001_initial_schema.py`, 5 tables)** with 3 newer ORM tables (`tenants`, `api_keys`, `patient_appointments`) needing a follow-up migration.
 
-### Hardware Latency & Cold-Start Benchmarks (from `REMEDIATION/logs/benchmark_latency.log`)
+### Hardware Latency & Cold-Start Benchmarks (from `REMEDIATION/logs/benchmark_latency.log`, 2026-10-30)
 
 | Architecture | Device Provider | Input Tensor Shape | Cold Start | Median Latency (p50) | 95th Percentile (p95) | Throughput |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **EfficientNet-B4** | CUDA (NVIDIA) | $1\times 3\times 380\times 380$ | 517.9 ms | **19.73 ms** | 35.69 ms | 45.5 FPS |
-| **Tri-Backbone Ensemble** | CUDA (NVIDIA) | $1\times 3\times 384\times 384$ | 2,311.7 ms | **77.51 ms** | 136.29 ms | 11.5 FPS |
-| **ONNX Runtime Edge** | CPU (WASM / Native) | $1\times 3\times 224\times 224$ | 35.7 ms | **1.17 ms** | 1.82 ms | 845.8 FPS |
+| **EfficientNet-B4** | CUDA (NVIDIA) | $1\times 3\times 380\times 380$ | 698.3 ms | **29.01 ms** | 33.48 ms | **36.6 FPS** |
+| **Tri-Backbone Ensemble** | CUDA (NVIDIA) | $1\times 3\times 384\times 384$ | 2,192.5 ms | **72.66 ms** | 97.73 ms | **14.0 FPS** |
+| **ONNX Runtime Edge** | CPU (ONNX Runtime) | $1\times 3\times 224\times 224$ | 121.0 ms | **1.43 ms** | 1.72 ms | **686.8 FPS** |
+| **Optical Guardrail** | CPU | — | — | **6.35 ms** | 7.22 ms | HTTP `422` reject |
+
+*Additional real CPU ONNX benchmark (`docs/benchmarks/onnx_benchmark_results.json`): p50 **2.53 ms**, **368.3 QPS**. Earlier references to `181.0 ms`, `84.2 ms`, `56.56 ms`, and `17.3 QPS` are **synthetic fallback estimates** (`"is_synthetic": true` in `backend/onnx_inference.py`).*
 
 ---
 

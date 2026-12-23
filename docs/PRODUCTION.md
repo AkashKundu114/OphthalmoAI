@@ -70,8 +70,8 @@ For high-concurrency production deployments, execute with ONNX acceleration:
 python backend/onnx_inference.py --benchmark
 python backend/main.py --use-onnx
 ```
-- **Throughput:** ~17.3 QPS (up from 5.4 QPS PyTorch).
-- **Latency (p50):** 84.2 ms.
+- **Measured CPU ONNX (`docs/benchmarks/onnx_benchmark_results.json`):** p50 **`2.53 ms`**, **`368.3 QPS`** (`REMEDIATION/logs/benchmark_latency.log` 224×224 edge model: cold `121.0 ms`, p50 **`1.43 ms`**, p95 `1.72 ms`, **`686.8 FPS`**).
+- **Synthetic Fallback Note:** Earlier `181.0 ms`, `84.2 ms`, `56.56 ms`, and `17.3 QPS` values are **synthetic fallback estimates** (`"is_synthetic": true` in `backend/onnx_inference.py`), not measured benchmarks.
 
 ### Option B: Asynchronous WebSocket Screening Queue
 For batch or multi-user clinical queues, utilize the decoupled async queue:
@@ -86,7 +86,8 @@ For batch or multi-user clinical queues, utilize the decoupled async queue:
 # Build and run backend and frontend containers
 docker compose up --build -d
 
-# Execute database migrations
+# Execute database migrations (currently 1 revision: 0001_initial_schema.py, 5 tables;
+# 3 newer ORM tables - tenants, api_keys, patient_appointments - need a follow-up migration)
 docker compose exec backend alembic upgrade head
 ```
 

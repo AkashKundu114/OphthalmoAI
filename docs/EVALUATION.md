@@ -27,10 +27,10 @@ OphthalmoAI is evaluated using standard biomedical informatics metrics across in
 
 All evaluation scripts are located in `scripts/` and operate deterministically:
 
-### 2.1 Complete Test Suite (335 Verification Tests)
-Executes all 312 backend unit, integration, and security tests plus 23 frontend component tests:
+### 2.1 Complete Test Suite (314 passed, 2 skipped, 2 E2E failures without local checkpoints)
+Live run on Python 3.14.6 executed across **39 backend test files** plus **23 frontend Vitest unit tests** (5 files). *(Historical baseline: 312 backend + 23 frontend = 335 passing with checkpoints present.)*
 ```powershell
-# Backend (312 passed)
+# Backend (314 passed, 2 skipped, 2 E2E failures when local checkpoints are absent)
 & "d:\OphthalmoAI\.venv_gpu\Scripts\python.exe" -m pytest tests -v
 
 # Frontend (23 passed)
@@ -76,13 +76,14 @@ Measures exact VRAM, RAM, CPU utilization, and latency percentiles on the local 
 
 ---
 
-## 3. Empirical Benchmark Summary
+## 3. Empirical Benchmark Summary (Reconciled Ground Truth)
 
-| Evaluation Configuration | Test Accuracy | Macro AUROC | ECE (Calibrated) | Mean Set Size (AW-CRC) |
-| :--- | :--- | :--- | :--- | :--- |
-| **EfficientNet-B4 (Baseline)** | 81.4% | 0.942 | 4.82% | 1.42 classes |
-| **DenseNet-201 (Single)** | 82.1% | 0.948 | 4.21% | 1.38 classes |
-| **ConvNeXt-Small (Single)** | 83.0% | 0.952 | 3.95% | 1.31 classes |
-| **EfficientNet-V2-M (Single)** | 83.6% | 0.956 | 3.78% | 1.28 classes |
-| **Tri-Backbone Ensemble** | **85.2%** | **0.968** | **2.14%** | **1.14 classes** |
-| **Edge MobileNetV3 (INT8)** | 79.8% | 0.924 | 5.12% | 1.55 classes |
+| Evaluation Configuration | Classes | Split / Source | Test Accuracy | Macro AUROC | Macro F1 | Equal-Width ECE |
+| :--- | :---: | :--- | :--- | :--- | :--- | :--- |
+| **Meta-Classifier (Stacked, Primary)** | 6 | Clean patient-level (`n=2,249`) | **89.77%** | **0.9914** | **0.9034** | **0.0263** |
+| **Soft-Voting Ensemble (Calibrated)** | 6 | Clean patient-level (`n=2,249`) | **89.42%** | **0.9920** | **0.8993** | **0.0760** |
+| **Meta-Ensemble (`canonical_eval_test_v2.json`)** | 5 | `test_v2.csv` (`n=1,389`) | **98.70%** | **0.9985** | **0.9803** | **0.0389** |
+| **Soft-Voting (`canonical_eval_test_v2.json`)** | 5 | `test_v2.csv` (`n=1,389`) | **98.56%** | **0.9988** | **0.9821** | **0.0477** |
+| **Legacy Multi-Seed Report (5 seeds)** | 6 | `multi_seed_statistical_report.json` | 85.18% ± 0.17% | — | — | — |
+
+> **Note:** Previous headline figures on `test.csv` (`n=938`: `97.23%`, `0.999`, `97.04%`, `0.0312`, `0.0845`/`0.0884`) are invalidated due to **35.96% patient-level contamination (319/887 overlapping subjects)** per `research_audit/00_EXECUTIVE_SUMMARY.md`. Shipped `.pth` checkpoints and app code use **6 classes**; `canonical_eval_test_v2.json` evaluates **5 classes**.

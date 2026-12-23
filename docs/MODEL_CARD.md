@@ -10,7 +10,8 @@
 
 ## 1. Model Details
 
-### 1.1 Architecture & Ensembling
+### 1.1 Architecture, Classes & Ensembling
+- **Classification Taxonomy (6 Classes):** Shipped `.pth` checkpoints and backend code (`backend/config.py`, `backend/medical_data.py`) train and predict **6 classes**: `Normal`, `Diabetic Retinopathy`, `Glaucoma`, `Cataract`, `Age-related Macular Degeneration`, and `Hypertensive Retinopathy / Pathological Myopia`. *(Note: the separate `research/results/canonical_eval_test_v2.json` benchmark evaluates **5 classes**, excluding Hypertensive Retinopathy / Pathological Myopia.)*
 - **Primary Monolithic Backbone:** `EfficientNet-B4` (19.3M parameters, $384\times384\times3$ input) utilizing compound depth, width, and resolution scaling. Serves synchronous predictions and high-resolution spatial Grad-CAM saliency extraction.
 - **Heterogeneous Soft-Voting Vision Ensemble:**
   1. `DenseNet-201` (20.0M parameters, dense feature concatenation for boundary delineation)
@@ -44,33 +45,46 @@
 
 ## 3. Training & Validation Datasets
 
-- **Primary Training Corpus:** Multi-center aggregated dataset derived from EyePACS, Messidor-2, and APTOS 2019 Blindness Detection archives ($N=38,788$ images).
-- **Patient-Level Splitting:** Splits partitioned strictly by patient ID ($70\%$ train, $15\%$ validation, $15\%$ test). Zero subject overlap across partitions.
-- **External Validation Benchmark:** Independent Indian Diabetic Retinopathy Image Dataset (IDRiD, $N=413$ images, Kowa VX-10alpha digital camera, Nanded, India).
+- **Forensics-Verified Corpus (`DATASET_FORENSICS_REPORT.md`):** Aggregated from `Peacein/color-fundus-eye` (`16,140` raw), `ODIR-5K` (`2,559` raw), `APTOS 2019` (`1,006` raw), and `preprocessed_fundus` (`2,664` raw), totaling **22,369 raw images**. After quarantining **8,477 images** (`excluded_samples_v2.csv`: `1,592` conflicting-label duplicates, `3,145` invalid clinical mergers, `2,120` synthetic data leakage, `1,620` unresolved overlap), the clean dataset contains **13,892 unique clean images** (`manifest_v2.csv`: **9,725** train / **1,389** val / **1,389** cal / **1,389** test). *(Replaces the unsupported legacy `38,788` corpus claim.)*
+- **Patient Identity Caveat:** True bilateral patient IDs exist **only for ODIR-5K (`2,559` images)**. Other web-curated sources lack hospital patient IDs and are grouped via exact SHA-256 and perceptual dHash clustering (`duplicate-cluster-separated` / `perceptual-cluster-stratified`).
+- **External Validation Benchmarks:** Independent **IDRiD** ($N=413$ images, Kowa VX-10$\alpha$, Nanded, India) and **RIM-ONE DL** ($N=485$ cohort / $447$ confusion-matrix samples, Nidek AFC-210 & Topcon TRC-NW400, Spain).
 
 ---
 
 ## 4. Empirical Evaluation Metrics (Measured)
 
-### 4.1 Internal Test Benchmark ($N = 938$ test images)
+### 4.1 Clean 6-Class Patient-Level Test Split ($n = 2{,}249$, Primary)
 
-| Metric | Measured Value | 95% Bootstrap Confidence Interval |
-| :--- | :---: | :---: |
-| **Top-1 Accuracy** | **97.23%** | [96.12%, 98.24%] |
-| **Macro-Averaged AUROC** | **0.999** | [0.997, 1.000] |
-| **Macro-Averaged F1** | **97.04%** | [95.88%, 98.15%] |
-| **Weighted F1** | **97.23%** | [96.14%, 98.26%] |
-| **Pre-Calibration ECE** | **0.0884** | [0.0712, 0.1054] |
-| **Post-Platt Scaling ECE** | **0.0312** | [0.0241, 0.0402] |
+Measured on `dataset/processed/test_patient_clean.csv` per [`research_audit/00_EXECUTIVE_SUMMARY.md`](../research_audit/00_EXECUTIVE_SUMMARY.md) and [`research_audit/06_STATISTICAL_AUDIT.md`](../research_audit/06_STATISTICAL_AUDIT.md):
 
-### 4.2 Multi-Seed Stability ($K = 5$ seeds: 42, 101, 2024, 7, 999)
+| Model | Top-1 Accuracy | Macro AUROC | Macro F1 | Equal-Width ECE |
+| :--- | :---: | :---: | :---: | :---: |
+| **Meta-Classifier (Stacked, 6-Class)** | **89.77%** [88.44%, 90.97%] | **0.9914** [0.9889, 0.9933] | **0.9034** [0.8908, 0.9149] | **0.0263** [0.0212, 0.0385] |
+| **Soft-Voting Ensemble (Calibrated, 6-Class)** | **89.42%** | **0.9920** | **0.8993** | **0.0760** |
+
+### 4.2 Separate 5-Class Canonical Benchmark (`test_v2.csv`, $n = 1{,}389$)
+
+From `research/results/canonical_eval_test_v2.json` (**5 classes only**, distinct from the shipped 6-class weights and app code):
+
+| Model | Top-1 Accuracy | Macro AUROC | Macro F1 | ECE |
+| :--- | :---: | :---: | :---: | :---: |
+| **Meta-Ensemble (5-Class)** | **98.70%** | **0.9985** | **0.9803** | **0.0389** |
+| **Soft-Voting (5-Class)** | **98.56%** | **0.9988** | **0.9821** | **0.0477** |
+
+### 4.3 Superseded / Invalidated Historical Test Benchmark ($n = 938$)
+
+> **INVALIDATED DUE TO DATA LEAKAGE:** Previously reported headline figures of `97.23%` accuracy, `0.999` Macro AUROC, `97.04%` Macro F1, `97.23%` weighted F1, `0.0884`/`0.0845` pre-calibration ECE, and `0.0312` post-calibration ECE on `test.csv` ($n=938$) are **superseded and invalidated due to 35.96% patient-level contamination (319/887 overlapping subjects)** per `research_audit/00_EXECUTIVE_SUMMARY.md`. Unsupported `0.0644` and `0.0381` headline ECE claims are also retired (`0.0381` came from a hardcoded summary string in `models/extended_clinical_battery_report.json`, flagged for circular synthetic EHR leakage).
+
+### 4.4 Legacy Multi-Seed Report ($K = 5$ seeds: 42, 101, 2024, 7, 999)
+From `models/multi_seed_statistical_report.json` (legacy FP16 soft-voting report):
 - **Ensemble Mean Accuracy:** $85.18\% \pm 0.17\%$
 - **DenseNet-201 Mean Accuracy:** $84.43\% \pm 0.17\%$
-- **McNemar Test vs. ResNet-50 Baseline:** $\chi^2 = 51.97$, $p = 5.63 \times 10^{-13}$ (Statistically significant improvement over single-backbone baseline).
+- **McNemar Test vs. ResNet-50 Baseline:** $\chi^2 = 51.97$, $p = 5.63 \times 10^{-13}$ (vs. DenseNet-201: $\chi^2 = 0.88$, $p = 0.349$, not significant).
 
-### 4.3 External Dataset Generalization (IDRiD, $N = 413$)
-- **Sensitivity:** $99.64\%$ [98.91%, 100.00%] (Identifies nearly all pathological lesions).
-- **Specificity:** $16.42\%$ [10.40%, 22.63%] (Reflects optical distribution shift under Indian clinical conditions with Kowa optics; highlights necessity of domain adaptation and human-in-the-loop review).
+### 4.5 External Dataset Generalization (`models/external_validation_report.json`)
+- **IDRiD ($N = 413$, DR, Ben Graham):** Accuracy **72.64%**, Sensitivity **99.64%** [98.91%, 100.00%], **Specificity 16.42%** [10.40%, 22.63%] (112/134 normal eyes misclassified as DR), AUROC **0.8005**, **ECE 0.4404** (`conformal_coverage: 0.0`, `human_review_trigger_rate: 1.0`). *(Reinhard: Acc 68.52%, Sens 100.0%, Spec 2.99%, AUROC 0.7230, ECE 0.2686.)*
+- **RIM-ONE DL ($N = 485$ cohort / $447$ confusion-matrix samples, Glaucoma, Ben Graham):** Accuracy **36.91%**, Sensitivity **100.0%**, **Specificity 1.05%** (282/285 normal eyes misclassified as glaucoma), AUROC **0.6175**, ECE **0.2609** (`conformal_coverage: 0.0`, `human_review_trigger_rate: 1.0`). *(Reinhard: Acc 37.81%, Sens 99.38%, Spec 2.81%, AUROC 0.6577, ECE 0.2425.)*
+- **Interpretation:** On both external cohorts, `human_review_trigger_rate: 1.0` and `conformal_coverage: 0.0` reflect **severe domain shift and calibration collapse** under external camera optics rather than targeted OOD detection.
 
 ---
 
@@ -81,7 +95,7 @@
   - ConvNeXt-Small: $T = 1.2073$
   - DenseNet-201: $T = 1.1799$
   - EfficientNet-V2-M: $T = 1.2097$
-- **Adaptive Weight Conformal Risk Control (AW-CRC):** Guarantees that the predicted label set contains the true disease state with $95\%$ statistical coverage ($\alpha = 0.05$).
+- **Adaptive Weight Conformal Risk Control (AW-CRC):** Targets $95\%$ coverage ($\alpha = 0.05$) on in-distribution calibration sets. *(Note: audit found mean set size `0.9686` in `models/aw_crc_calibration.json`, indicating ~3.14% empty sets prior to non-empty fallback enforcement, and `conformal_coverage: 0.0` under external camera shift.)*
 
 ---
 

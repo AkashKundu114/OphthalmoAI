@@ -18,14 +18,14 @@ Point-of-care color fundus photography is an indispensable screening tool for pr
 3. **Black-Box Opacity & Ungrounded Generative Claims:** Multi-modal clinical assistants frequently generate unanchored conversational narratives lacking spatial alignment with actual retinal microvascular biomarkers.
 
 **OphthalmoAI** addresses these clinical translation bottlenecks through a modular, fail-safe screening pipeline:
-- **Temperature-Calibrated Multi-Backbone Ensemble (TC-MBE):** Concurrently integrates **DenseNet-201** ($T=1.2616$), **ConvNeXt-Small** ($T=1.3407$), and **EfficientNet-V2-M** ($T=1.0654$) via post-hoc Platt temperature scaling and soft-voting probability averaging. On $n = 938$ strictly held-out clinical fundus images, TC-MBE achieves **85.18% test accuracy**, **0.9818 Macro AUROC**, and reduces Expected Calibration Error (ECE) from 0.0644 to **0.0381**.
-- **Optical Aperture & Chromophore Domain Guardrail (OAC-DG):** A deterministic, pre-inference optical gate evaluating circular aperture geometry, chorioretinal red-to-blue chromophore backscatter, and spatial autocorrelation. Blocks 100% of non-fundus photographs, documents, and synthetic noise prior to GPU resource allocation.
+- **Temperature-Calibrated Multi-Backbone Ensemble (TC-MBE):** Concurrently integrates **DenseNet-201** ($T=1.1799$), **ConvNeXt-Small** ($T=1.2073$), and **EfficientNet-V2-M** ($T=1.2097$) per `models/calibration.json` (6-class taxonomy matching `backend/config.py` and shipped `.pth` weights). On the clean **6-class** patient-level test split ($n = 2{,}249$), the learned meta-classifier achieves **89.77% accuracy**, **0.9914 Macro AUROC**, **0.9034 Macro F1**, and **0.0263 equal-width ECE** (`soft_voting`: **89.42% / 0.9920 / 0.8993 / 0.0760**). *(Separate 5-class `test_v2.csv`, $n = 1{,}389$: **98.70% / 0.9985 / 0.9803 / 0.0389**. Previous `n = 938` metrics — `97.23%`, `0.999`, `0.0312`, `0.0644`, `0.0381` — are superseded/invalidated due to 35.96% patient-level contamination and synthetic EHR leakage.)*
+- **Optical Aperture & Chromophore Domain Guardrail (OAC-DG):** A deterministic, pre-inference optical gate evaluating circular aperture geometry, chorioretinal red-to-blue chromophore backscatter, and spatial autocorrelation. Measured latency: **6.35 ms p50 / 7.22 ms p95 CPU** (`research/results/guardrail_stress_benchmark.json`), rejecting non-fundus inputs with HTTP `422`.
 - **Urgency-Stratified Conformal Risk Control (US-CRC):** Constructs dynamic prediction sets with distribution-free finite-sample coverage guarantees ($\alpha = 0.01$ for sight-threatening conditions, ensuring $\ge 99.0\%$ coverage).
 - **Pixel-Aligned Saliency Grounding (PASG-GradCAM):** A dedicated **EfficientNet-B4** backbone calculates high-resolution gradient-weighted activation heatmaps with anatomical energy fractions ($\eta_{\text{macula}}, \eta_{\text{disc}}$) to prevent conversational hallucinations.
 - **Cross-Sensor Domain Adaptation:** Reinhard $L\alpha\beta$ color constancy normalization eliminates inter-vendor camera drift (Zeiss, Topcon, Canon, handheld smartphone adapters).
-- **Independent External Multi-Cohort Validation:** Validated across external cohorts (IDRiD, India; RIM-ONE DL, Spain), demonstrating **91.30% DR recall**, **100.0% Proliferative DR recall**, and **100% autonomous escalation** (`requires_human_review: true`) on out-of-distribution optical crops.
-- **Enterprise Edge & Cloud Telemedicine Systems:** Low-latency serving via ONNX Runtime FP16 (84.2 ms p50 latency, 17.3 QPS), client-side in-browser edge screening (<50 ms, zero cloud egress), asynchronous task queuing with WebSocket streaming, and multi-tenant Row-Level Security (RLS).
-- **Verified Software Quality:** Complete test suite of **335 passing automated tests** (312 backend unit/integration tests + 23 frontend Vitest tests) with an end-to-end reproducibility harness executing in **<0.6 seconds**.
+- **Independent External Multi-Cohort Validation (`models/external_validation_report.json`):** Zero-shot **IDRiD ($n=413$, Ben Graham)**: Sensitivity **99.64%**, **Specificity 16.42%**, **ECE 0.4404** (`acc` 72.64%, `AUROC` 0.8005); **RIM-ONE DL ($447$ matrix, Ben Graham)**: Accuracy **36.91%**, Sensitivity **100.0%**, **Specificity 1.05%**. On both cohorts, `conformal_coverage: 0.0` and `human_review_trigger_rate: 1.0` reflect domain shift/calibration collapse rather than targeted OOD detection. *(Older `n=103 / 91.30%` text below is legacy.)*
+- **Measured Inference Latency (`REMEDIATION/logs/benchmark_latency.log`, 2026-10-30):** EfficientNet-B4 CUDA cold `698.3 ms`, p50 **`29.01 ms`**, p95 `33.48 ms`, **`36.6 FPS`**; Tri-Backbone Ensemble CUDA cold `2,192.5 ms`, p50 **`72.66 ms`**, p95 `97.73 ms`, **`14.0 FPS`**; ONNX Edge CPU cold `121.0 ms`, p50 **`1.43 ms`**, p95 `1.72 ms`, **`686.8 FPS`**. Real CPU ONNX (`docs/benchmarks/onnx_benchmark_results.json`): p50 **`2.53 ms`**, **`368.3 QPS`**. *(Earlier `181.0 ms`, `84.2 ms`, `56.56 ms`, `17.3 QPS` figures are synthetic fallback estimates from `"is_synthetic": true` in `backend/onnx_inference.py`.)*
+- **Verified Software Quality:** Live run on Python 3.14.6: **314 passed, 2 skipped, 2 E2E failures when local model checkpoints are absent** (39 backend test files) + **23 frontend Vitest unit tests** (5 files; historical baseline was 312 + 23 = 335). **58 unique API route paths**; **1 Alembic revision (`0001_initial_schema.py`, 5 tables)** with 3 newer ORM tables (`tenants`, `api_keys`, `patient_appointments`) needing a follow-up migration.
 
 ---
 
@@ -176,9 +176,9 @@ Conversational AI outputs are constrained to reference only anatomical structure
 
 ## 5. Comprehensive Empirical Benchmarks
 
-### 5.1 Internal Held-Out Split Evaluation ($n = 938$)
+### 5.1 Legacy Internal Held-Out Split Evaluation ($n = 938$, Superseded)
 
-Evaluation on the strictly held-out clinical test cohort ($n = 938$) across model architectures:
+> **Warning:** The `n = 938` tables below are **superseded/legacy** due to 35.96% patient-level contamination (319/887 overlapping subjects). Primary clean **6-class** (`n=2,249`) metrics: meta-classifier **89.77% / 0.9914 / 0.9034 / 0.0263 ECE** (`soft_voting`: 89.42% / 0.9920 / 0.8993 / 0.0760). Separate **5-class** `test_v2.csv` (`n=1,389`): **98.70% / 0.9985 / 0.9803 / 0.0389**. Retired `0.0644`/`0.0381` ECE values (`0.0381` was hardcoded in `extended_clinical_battery_report.json`, flagged for circular synthetic EHR leakage). Multi-seed `85.18% ± 0.17%` is retained as a legacy report.
 
 | Architecture / Model | Precision | Test Accuracy | Macro AUROC | Macro F1 | Calibration $T$ | ECE (Uncalibrated $\rightarrow$ Calibrated) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -257,12 +257,15 @@ To evaluate clinical generalizability across disparate populations, camera optic
 
 ## 7. Systems Engineering & Production Infrastructure
 
-### 7.1 Low-Latency Serving via ONNX Runtime FP16
+### 7.1 Low-Latency Serving via ONNX Runtime (Measured vs. Synthetic Estimates)
 
-| Serving Engine | Execution Precision | p50 Latency | p95 Latency | Throughput (QPS) | Latency Acceleration |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| PyTorch Native GPU | FP16 | 181.0 ms | 246.3 ms | 5.5 QPS | Baseline (1.00x) |
-| **ONNX Runtime Serving** | **FP16** | **84.2 ms** | **118.5 ms** | **17.3 QPS** | **2.15x Speedup** |
+| Serving Engine | Source | Cold Start | p50 Latency | p95 Latency | Throughput |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **EfficientNet-B4 (CUDA)** | `benchmark_latency.log` | 698.3 ms | **29.01 ms** | 33.48 ms | **36.6 FPS** |
+| **Tri-Backbone Ensemble (CUDA)** | `benchmark_latency.log` | 2,192.5 ms | **72.66 ms** | 97.73 ms | **14.0 FPS** |
+| **ONNX Edge CPU (224×224)** | `benchmark_latency.log` | 121.0 ms | **1.43 ms** | 1.72 ms | **686.8 FPS** |
+| **ONNX CPU (`onnx_benchmark_results.json`)** | Real CPU ONNX | — | **2.53 ms** | 3.39 ms | **368.3 QPS** |
+| *Legacy PyTorch FP32 / ONNX FP16 estimates* | *Synthetic (`"is_synthetic": true`)* | *—* | *181.0 ms / 84.2 ms (56.56 ms)* | *246.3 ms / 118.5 ms* | *5.5 / 17.3 QPS* |
 
 ### 7.2 Offline-First Telemedicine Edge Screening
 
@@ -306,9 +309,8 @@ $$\text{Disparate Impact Ratio (DIR)} = \frac{\min_s \text{Metric}(s)}{\max_s \t
 
 The codebase adheres to rigorous verification and testing standards:
 
-- **Automated Test Suite:** **253 total passing tests** (100% pass rate) across:
-  - 232 Pytest backend tests covering tensor pipelines, Platt calibration, domain guardrails, asynchronous queues, vector search, external validation, and boundary conditions (`tests/test_boundary_conditions.py`).
-  - 21 Vitest frontend tests covering in-browser edge inference (`frontend/tests/edgeInference.test.js`), UI persona switching, and PDF rendering.
+- **Automated Test Suite:** Live run on Python 3.14.6: **314 passed, 2 skipped, 2 E2E failures when local model checkpoints are absent** across **39 backend test files** + **23 frontend Vitest unit tests** (5 files; historical baseline was 312 backend + 23 frontend = 335).
+- **API Surface & DB Migrations:** **58 unique API route paths**; **1 Alembic revision (`0001_initial_schema.py`, 5 tables)** with 3 newer ORM tables (`tenants`, `api_keys`, `patient_appointments`) needing a follow-up migration.
 - **Reproducibility Harness:** Consolidated evaluation script (`scripts/reproduce_evaluation.py`) executes 8 comprehensive verification suites in **<0.6 seconds** in zero-dependency reference mode.
 - **Interactive Architecture Map:** An interactive SVG system architecture map is maintained at [`docs/architecture.html`](architecture.html) with component inspection, route tracing, and story playback.
 
